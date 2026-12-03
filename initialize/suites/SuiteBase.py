@@ -15,6 +15,7 @@ from initialize.config.Config import Config
 from initialize.config.TaskFamily import placeholdertask
 
 from initialize.framework.HPC import HPC
+from initialize.framework.Site import currentSite
 from initialize.framework.Workflow import Workflow
 
 class SuiteBase(Logger):
@@ -34,11 +35,7 @@ class SuiteBase(Logger):
     self._tasks = []
 
     self.logPrefix = self.__class__.__name__+': '
-    host = os.getenv('NCAR_HOST')
-    if host == "derecho":
-      self.suiteFileName = 'flow.cylc'
-    elif host == "cheyenne":
-      self.suiteFileName = 'suite.rc'
+    self.suiteFileName = currentSite().get('suite file', 'flow.cylc')
 
   def __msg(self, text, *args, **kwargs):
     self.log(text, *args, **kwargs)
@@ -54,17 +51,10 @@ class SuiteBase(Logger):
     self.__msg(' '.join(cmd), level=self.MSG_DEBUG)
     sub = subprocess.run(cmd)
 
-    host = os.getenv('NCAR_HOST')
-    cylcEnv = os.getenv('CYLC_ENV')
-    if host == "derecho":
-      modScript = '/etc/profile.d/z00_modules.sh'
-      conda = cylcEnv
-    elif host == "cheyenne":
-      modScript = '/etc/profile.d/modules.sh'
-      conda = 'npl'
-    else:
-      modScript = ''
-      conda = ''
+    # cylc environment of the site; $VARIABLES are taken from the calling environment
+    site = currentSite()
+    modScript = os.path.expandvars(site.get('cylc.module script', ''))
+    conda = os.path.expandvars(site.get('cylc.conda environment', ''))
 
     ## task defaults inherited by others
     self._tasks += ["""

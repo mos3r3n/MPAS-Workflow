@@ -1,6 +1,7 @@
 -   [MPAS-Workflow](#mpas-workflow)
     -   [Starting a cycling experiment on the Derecho
         HPC](#starting-a-cycling-experiment-on-the-derecho-hpc)
+    -   [Sites](#sites)
     -   [Build](#build)
     -   [Configuration files](#configuration-files)
         - [Developer-modifiable configuration](#developer-modifiable-configuration)
@@ -85,6 +86,15 @@ When setting up symlinks, ensure the run/cylc-run/MPAS-Workflow directory is emp
 
 `{{scenarioConfig}}` is a yaml-based configuration file, examples of which are given in
 `scenarios/*.yaml` and `test/testinput/*.yaml`
+
+Sites
+------
+The machine-specific settings of the workflow (scratch directory, cylc environment, batch
+scheduler limits and queues, `hpc` and `build` defaults) are kept in `sites/<site>/site.yaml`.
+The site is named by the `MPAS_WORKFLOW_SITE` environment variable, or else by `NCAR_HOST`, so
+nothing changes on Derecho.  A site directory may also live outside this repository: directories
+listed in `MPAS_WORKFLOW_SITE_DIR` (`:`-separated) are searched before `sites/`.  See
+[sites/README.md](sites/README.md).
 
 Build
 ------

@@ -1,0 +1,58 @@
+# Site description of NCAR Derecho.
+#
+# A site is selected by the MPAS_WORKFLOW_SITE environment variable, or else by NCAR_HOST.  Its
+# directory, sites/<site>/, may also live outside this repository: see sites/README.md.
+
+site:
+  ## suite file
+  # name of the generated cylc suite file (flow.cylc: cylc 8; suite.rc: cylc 7)
+  suite file: flow.cylc
+
+  ## scratch
+  # hpc.top directory default; hpc.TMPDIR defaults to <scratch>/{{USER}}/temp
+  scratch: /glade/derecho/scratch
+
+  ## cylc
+  # environment of the BATCH init-script: source <module script>, module load conda//latest,
+  # conda activate <conda environment>; $VARIABLES are expanded from the calling environment
+  cylc:
+    module script: /etc/profile.d/z00_modules.sh
+    conda environment: $CYLC_ENV
+
+  ## scheduler
+  scheduler:
+    # batch system; the cylc platform is <type>_cluster with type pbs
+    type: pbspro
+    # processors and memory per node, used by the select statements
+    max processors per node: 128
+    max processors per gpu node: 64
+    max memory per node: 235GB
+    # queues accepted by the scheduler; a job queue outside this list stops the workflow
+    # generation.  Configuration-level queues outside the list are converted to the first one
+    # (economy and premium become job priorities)
+    queues: [main, preempt, develop, casper@casper-pbs]
+
+  ## hpc
+  # defaults of the hpc section: [default, options]
+  hpc:
+    CriticalQueue: [main, [main, preempt]]
+    NonCriticalQueue: [main, [main, preempt]]
+    CriticalPriority: [regular, [premium, regular, economy, preempt]]
+    NonCriticalPriority: [regular, [premium, regular, economy, preempt]]
+
+  ## build
+  # defaults of the build section and site-specific build directories.  The Run.py -b option
+  # replaces mpas bundle.  {{mpas bundle}} and {{MPASCore}} are substituted
+  build:
+    mpas bundle: /glade/derecho/scratch/jwittig/repos-s/mpas-bundle-cron/build-gnu-1p_latest
+    bundle compiler used: [gnu-cray, [gnu-cray, intel-cray]]
+    forecast directory: bundle
+    # directory with ungrib.exe
+    WPS build directory: /glade/work/jwittig/repos1/WPS/
+    # mean state calculator
+    # FIXME the source for the app in this directory was copied from
+    # /glade/work/guerrett/pandac/work/meanState/spack-stack_gcc-10.1.0_openmpi-4.1.1
+    mean state build directory: /glade/campaign/mmm/parc/jwittig/meanState/bin
+    # MPAS-Atmosphere lookup tables linked into forecast and DA run directories
+    MPAS lookup directory: '{{mpas bundle}}/MPAS/core_atmosphere'
+    MPAS lookup file globs: ['.TBL', '.DBL', 'DATA', 'VERSION']

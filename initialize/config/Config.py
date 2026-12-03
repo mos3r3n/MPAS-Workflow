@@ -134,13 +134,20 @@ class Config(Logger):
     '''
     convert cheyenne specific items to derecho specific ites, e.g. queues, priorities
     '''
+    self.convertQueues(['main', 'preempt', 'develop', 'casper@casper-pbs'])
+
+  def convertQueues(self, queues:list):
+    '''
+    convert a queue outside the site's scheduler queues to the first of them; economy and
+    premium become job priorities
+    '''
     self.log('Config resource table'+ str(self._table), level=self.MSG_NOISY)
     self.log('resource defaults'+ str(self._defaults), level=self.MSG_NOISY)
-    self.__convertQueue('queue')
+    self.__convertQueue('queue', queues)
 
 
-  def __convertQueue(self, attrName:str, subtable:str=None):
-    derecho_queues = ['main', 'preempt', 'develop', 'casper@casper-pbs']
+  def __convertQueue(self, attrName:str, queues:list, subtable:str=None):
+    siteQueues = queues
 
     if subtable != None:
       qAttrName = subtable + '.' + attrName
@@ -149,8 +156,8 @@ class Config(Logger):
 
     if self.has(qAttrName):
       queue = self.get(qAttrName)
-      if queue not in derecho_queues:
-        newqueue = 'main'
+      if queue not in siteQueues:
+        newqueue = siteQueues[0]
         # do we ever want to use the preempt queue? this could lead to starvation.
         #if queue == 'share':
           #newqueue = 'preempt'

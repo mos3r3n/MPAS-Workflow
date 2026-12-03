@@ -14,6 +14,7 @@ from initialize.config.Component import Component
 from initialize.config.Config import Config
 
 from initialize.data.Model import Model
+from initialize.framework.Site import currentSite
 
 class Build(Component):
   variablesWithDefaults = {
@@ -39,41 +40,21 @@ class Build(Component):
   def __init__(self, config:Config, model:Model=None):
     self.logPrefix = self.__class__.__name__+': '
 
-    # set system dependent defaults before invoking Component ctor
-    system = os.getenv('NCAR_HOST')
-    if system == 'derecho':
-      if config._bundle_dir != None:
-        self.variablesWithDefaults['mpas bundle'] = [config._bundle_dir, str]
-      else:
-        self.variablesWithDefaults['mpas bundle'] = \
-          ['/glade/derecho/scratch/jwittig/repos-s/mpas-bundle-cron/build-gnu-1p_latest', str] ## develop
+    # set site dependent defaults (sites/<site>/site.yaml) before invoking Component ctor
+    site = currentSite()
+    for key in ['mpas bundle', 'bundle compiler used', 'forecast directory']:
+      v = site.get('build.'+key)
+      if isinstance(v, list):
+        self.variablesWithDefaults[key] = [v[0], str, v[1]]
+      elif v is not None:
+        self.variablesWithDefaults[key] = [v, str]
+    if config._bundle_dir != None:
+      self.variablesWithDefaults['mpas bundle'] = [config._bundle_dir, str]
 
-      self.variablesWithDefaults['bundle compiler used'] = ['gnu-cray', str,
-        ['gnu-cray', 'intel-cray']]
-      self.variablesWithDefaults['forecast directory'] = ['bundle', str]
-
-      # Ungrib
-      wpsBuildDir = '/glade/work/jwittig/repos1/WPS/'
-      # Mean state calculator
-      # FIXME the source for the app in this directory was copied from
-      # /glade/work/guerrett/pandac/work/meanState/spack-stack_gcc-10.1.0_openmpi-4.1.1
-      meanStateBuildDir = '/glade/campaign/mmm/parc/jwittig/meanState/bin'
-    elif system == 'cheyenne':
-      self.variablesWithDefaults['mpas bundle'] = \
-        ['/glade/p/mmm/parc/liuz/pandac_common/mpas-bundle-code-build/mpas_bundle_2.0_gnuSP/build', str]
-      self.variablesWithDefaults['bundle compiler used'] = ['gnu-openmpi', str,
-        ['gnu-openmpi', 'intel-cray']]
-      self.variablesWithDefaults['forecast directory'] = \
-        ['/glade/p/mmm/parc/liuz/pandac_common/mpas-bundle-code-build/mpas_bundle_2.0_gnuSP/MPAS_intelmpt', str]
-
-      # Ungrib
-      wpsBuildDir = '/glade/work/guerrett/pandac/data/GEFS'
-      # Mean state calculator
-      meanStateBuildDir = '/glade/work/guerrett/pandac/work/meanState/spack-stack_gcc-10.1.0_openmpi-4.1.1'
-    else:
-      self._msg('unknown host:' + system)
-      wpsBuildDir = ''
-      meanStateBuildDir = ''
+    # Ungrib
+    wpsBuildDir = site.get('build.WPS build directory', '')
+    # Mean state calculator
+    meanStateBuildDir = site.get('build.mean state build directory', '')
 
     super().__init__(config)
 
@@ -152,12 +133,13 @@ class Build(Component):
             else:
               self.log('could not find forecast executable in ' + self['forecast directory'], level=self.MSG_QUIET)
 
-      if system == 'derecho':
-        self._set('MPASLookupDir', self['mpas bundle']+'/MPAS/core_atmosphere')
-        self._set('MPASLookupFileGlobs', ['.TBL', '.DBL', 'DATA', 'VERSION'])
-      elif system == 'cheyenne':
-        self._set('MPASLookupDir', self['mpas bundle']+'/MPAS/core_'+model['MPASCore'])
-        self._set('MPASLookupFileGlobs', ['.TBL', '.DBL', 'DATA', 'COMPATABILITY', 'VERSION'])
+      # MPAS-Atmosphere lookup tables
+      lookupDir = site.get('build.MPAS lookup directory')
+      if lookupDir is not None:
+        lookupDir = lookupDir.replace('{{mpas bundle}}', self['mpas bundle'])
+        lookupDir = lookupDir.replace('{{MPASCore}}', model['MPASCore'])
+        self._set('MPASLookupDir', lookupDir)
+        self._set('MPASLookupFileGlobs', site.get('build.MPAS lookup file globs', []))
 
       # Alternatively, use a stand-alone single-precision build of MPAS-A with GNU-MPT
       #self._set('ForecastBuildDir', '/glade/p/mmm/parc/liuz/pandac_common/20220309_mpas_bundle/code/MPAS-gnumpt-single')

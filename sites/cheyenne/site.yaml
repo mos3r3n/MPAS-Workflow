@@ -1,0 +1,30 @@
+# Site description of NCAR Cheyenne (retired; kept for reference).  See sites/derecho/site.yaml
+# for the meaning of each entry.
+
+site:
+  suite file: suite.rc
+
+  scratch: /glade/scratch
+
+  cylc:
+    module script: /etc/profile.d/modules.sh
+    conda environment: npl
+
+  scheduler:
+    type: pbspro
+    max processors per node: 36
+    max memory per node: 45GB
+    # no queues list: queues are not checked or converted
+
+  hpc:
+    CriticalQueue: [regular, [economy, regular, premium]]
+    NonCriticalQueue: [economy, [economy, regular, premium]]
+
+  build:
+    mpas bundle: /glade/p/mmm/parc/liuz/pandac_common/mpas-bundle-code-build/mpas_bundle_2.0_gnuSP/build
+    bundle compiler used: [gnu-openmpi, [gnu-openmpi, intel-cray]]
+    forecast directory: /glade/p/mmm/parc/liuz/pandac_common/mpas-bundle-code-build/mpas_bundle_2.0_gnuSP/MPAS_intelmpt
+    WPS build directory: /glade/work/guerrett/pandac/data/GEFS
+    mean state build directory: /glade/work/guerrett/pandac/work/meanState/spack-stack_gcc-10.1.0_openmpi-4.1.1
+    MPAS lookup directory: '{{mpas bundle}}/MPAS/core_{{MPASCore}}'
+    MPAS lookup file globs: ['.TBL', '.DBL', 'DATA', 'COMPATABILITY', 'VERSION']

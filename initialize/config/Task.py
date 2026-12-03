@@ -95,45 +95,77 @@ class PBSPro(Task):
 
     return text
 
-class CheyenneTask(PBSPro):
-  name = 'cheyenne'
-  maxProcPerNode = 36
-  maxMemPerNode = "45GB"
-
-
-class DerechoTask(PBSPro):
-  name = 'derecho'
-  maxProcPerNode = 128
-  maxProcPerGpuNode = 64
-  maxMemPerNode = "235GB"
+class SitePBSPro(PBSPro):
+  '''
+  PBSPro task of a site; the class attributes come from the site's scheduler settings
+  (sites/<site>/site.yaml), see SiteTaskLookup
+  '''
+  name = None
+  maxProcPerNode = None
+  maxProcPerGpuNode = None
+  maxMemPerNode = None
+  queues = None
 
   def __init__(self, r:Resource):
-    # verify queue and priority settings
-    #print('resource defaults', r._defaults)
-    if r['queue'] is not None:
-      queue = r['queue']
-      priority = r['job_priority']
-      if priority is not None:
-        r.log('calling log via resource, queue is '+queue + ' priority is '+priority, level=r.MSG_DEBUG)
-      else:
-        r.log('calling log via resource, queue is '+queue, level=r.MSG_DEBUG)
-      r.log('resource table: ' + str(r._table), level=r.MSG_NOISY)
-      derecho_queues = ['main', 'preempt', 'develop', 'casper@casper-pbs']
-      if priority is not None:
-        if queue == 'develop':
-          r.log('Warning: develop queue does not support priority, priority '+ priority + ' ignored', level=r.MSG_QUIET)
-      if queue not in derecho_queues:
-        r.log('queue ('+queue+') must be one of ' +', '.join(derecho_queues), level=r.MSG_QUIET)
-        if queue == 'economy' or queue == 'premium':
-          r.log('use either CriticalPriority or NonCriticalPriority to set priority', level=r.MSG_QUIET)
-          r.log(' e.g. CriticalPriority : '+queue, level=r.MSG_QUIET)
-        r.log('cylc task not run', level=r.MSG_QUIET)
-        sys.exit(1)
-    r.convertToDerecho()
+    if self.queues is not None:
+      # verify queue and priority settings
+      if r['queue'] is not None:
+        queue = r['queue']
+        priority = r['job_priority']
+        if priority is not None:
+          r.log('calling log via resource, queue is '+queue + ' priority is '+priority, level=r.MSG_DEBUG)
+        else:
+          r.log('calling log via resource, queue is '+queue, level=r.MSG_DEBUG)
+        r.log('resource table: ' + str(r._table), level=r.MSG_NOISY)
+        if priority is not None:
+          if queue == 'develop':
+            r.log('Warning: develop queue does not support priority, priority '+ priority + ' ignored', level=r.MSG_QUIET)
+        if queue not in self.queues:
+          r.log('queue ('+queue+') must be one of ' +', '.join(self.queues), level=r.MSG_QUIET)
+          if queue == 'economy' or queue == 'premium':
+            r.log('use either CriticalPriority or NonCriticalPriority to set priority', level=r.MSG_QUIET)
+            r.log(' e.g. CriticalPriority : '+queue, level=r.MSG_QUIET)
+          r.log('cylc task not run', level=r.MSG_QUIET)
+          sys.exit(1)
+      r.convertQueues(self.queues)
     super().__init__(r)
 
 
-TaskLookup = {
-  'cheyenne': CheyenneTask,
-  'derecho': DerechoTask,
+SchedulerLookup = {
+  'pbspro': SitePBSPro,
 }
+
+
+class SiteTaskLookup():
+  '''
+  TaskLookup[name] gives the Task class of the site named name, built from its scheduler settings:
+    type, max processors per node, max processors per gpu node, max memory per node, queues
+  '''
+  def __init__(self):
+    self._classes = {}
+
+  def __getitem__(self, name):
+    if name not in self._classes:
+      from initialize.framework.Site import Site
+      site = Site(name)
+      typ = site['scheduler.type']
+      assert typ in SchedulerLookup, ('Site('+name+'): unknown scheduler.type ('+str(typ)+'), one of '
+        +', '.join(SchedulerLookup.keys()))
+      self._classes[name] = type(name.capitalize()+'Task', (SchedulerLookup[typ],), {
+        'name': name,
+        'maxProcPerNode': site['scheduler.max processors per node'],
+        'maxProcPerGpuNode': site.get('scheduler.max processors per gpu node'),
+        'maxMemPerNode': site.get('scheduler.max memory per node'),
+        'queues': site.get('scheduler.queues'),
+      })
+    return self._classes[name]
+
+  def __contains__(self, name):
+    try:
+      self[name]
+      return True
+    except AssertionError:
+      return False
+
+
+TaskLookup = SiteTaskLookup()
