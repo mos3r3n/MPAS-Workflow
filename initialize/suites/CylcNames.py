@@ -84,6 +84,7 @@ stems = {
   'Variationals': 'var',
   'ConcatVariational': 'var_concat',
   'EDA': 'eda',
+  'VariationalBlending': 'var_blending',
   'InitIC': 'ic',
   'Observations': 'obs',
   'GetObs': 'obs_get',
@@ -95,6 +96,7 @@ stems = {
   'GetExternalAnalyses': 'ext_ana_get',
   'LinkExternalAnalyses': 'ext_ana_link',
   'LinkExternalAnalysis': 'ext_ana_link',
+  'LinkUngribbedExternalAnalysis': 'ext_ana_link_ungribbed',
   'UngribExternalAnalyses': 'ext_ana_ungrib',
   'UngribExternalAnalysis': 'ext_ana_ungrib',
   'ConvertExternalAnalyses': 'ext_ana_convert',
@@ -127,7 +129,7 @@ def parse(name:str):
   m = re.search(r'_(\d+|MEAN)$', rest)
   if m is None:
     m = re.search(r'(?<=[A-Za-z])(00|[1-9]\d*)$', rest)
-  if m is not None and not rest.endswith('km') and not rest.endswith('hr'):
+  if m is not None and not re.search(r'(km|km-[A-Z]+|hr)$', rest):
     member = m.group(1)
     rest = rest[:m.start()]
   lead = None
@@ -150,9 +152,10 @@ def parse(name:str):
       lead = int(m.group(1))
       rest = rest[:m.start()]
   mesh = None
-  m = re.search(r'-(\d+(?:-\d+)?km)$', rest)
+  # mesh, e.g., 120km, 15-3km, R3km-SG, R3-1km-SG, R1p5km-SG
+  m = re.search(r'-([A-Z]?\d+(?:p\d+)?(?:-\d+(?:p\d+)?)?km(?:-[A-Z]+)?)$', rest)
   if m is not None:
-    mesh = m.group(1)
+    mesh = m.group(1).lower()
     rest = rest[:m.start()]
   prefix = None
   m = re.match(r'(Pre|Init)(?=[A-Z])', rest)
