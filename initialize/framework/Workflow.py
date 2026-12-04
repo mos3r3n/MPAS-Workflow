@@ -41,6 +41,16 @@ class Workflow(Component):
     #       For cycling SACA and DA, 0hr is for SACA after DA and 6hr is for SACA before DA.
     'prevBgHR': [0, int, [0]],
 
+    ## cylc names
+    # names of the cylc tasks and families in the suite file
+    # OPTIONS:
+    # + style: after the Cylc style guide, UPPERCASE families and lowercase tasks with words
+    #   separated by underscores, e.g., FORECAST_FAMILY, INIT_DA, enkf_observer, hofx_bg-0hr_exec
+    #   (see initialize/suites/CylcNames.py)
+    # + legacy: CamelCase names as written in the workflow components, e.g., ForecastFamily,
+    #   InitDA, EnKFObserver, HofXBG-0hrExec
+    'cylc names': ['style', str, ['style', 'legacy']],
+
     ## cylc lint
     # check the generated suite file (flow.cylc) against the Cylc style guide with `cylc lint`
     # (https://cylc.github.io/cylc-doc/stable/html/workflow-design-guide/style-guide.html)
