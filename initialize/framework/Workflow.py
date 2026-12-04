@@ -44,11 +44,12 @@ class Workflow(Component):
     ## cylc names
     # names of the cylc tasks and families in the suite file
     # OPTIONS:
-    # + style: after the Cylc style guide, UPPERCASE families and lowercase tasks with words
-    #   separated by underscores, e.g., FORECAST_FAMILY, INIT_DA, enkf_observer, hofx_bg-0hr_exec
-    #   (see initialize/suites/CylcNames.py)
-    # + legacy: CamelCase names as written in the workflow components, e.g., ForecastFamily,
-    #   InitDA, EnKFObserver, HofXBG-0hrExec
+    # + style: after the Cylc style guide, UPPERCASE families and lowercase tasks, general word
+    #   first, e.g., FCST_FAMILY, DA_INIT, enkf_observer, hofx_bg_f000_exec_m001; member and
+    #   lead-time copies of tasks as cylc task parameters, e.g., fcst<mem>, obs_get<fh>
+    #   (see initialize/suites/CylcNames.py and CylcParams.py)
+    # + legacy: CamelCase names as written in the workflow components, one section per task,
+    #   e.g., ForecastFamily, InitDA, EnKFObserver, Forecast12
     'cylc names': ['style', str, ['style', 'legacy']],
 
     ## cylc lint

@@ -97,11 +97,24 @@ workflow:
 ```
 
 The task and family names in `flow.cylc` follow the Cylc style guide: `UPPERCASE` families and
-`lowercase` tasks, words separated by underscores (e.g., `FORECAST_FAMILY`, `INIT_DA`,
-`enkf_observer`, `hofx_bg-0hr_exec`).  Use these names in `cylc` commands, e.g.,
-`cylc trigger <workflow>//<cycle>/DA_EXEC`.  The workflow components keep their CamelCase names
-(`ForecastFamily`, `EnKFObserver`); the suite file is renamed when it is written
-(`initialize/suites/CylcNames.py`).  To keep the CamelCase names in `flow.cylc`:
+`lowercase` tasks, the most general word first, short words, and underscores between words:
+
+| component | families | tasks |
+|---|---|---|
+| data assimilation | `DA_FAMILY`, `DA_INIT`, `DA_EXEC` | `da_pre__`, `da_post__`, `da_finished__`, `var<mem>`, `enkf_observer` |
+| forecast | `FCST_FAMILY`, `FCST_INIT`, `FCST_EXEC` | `fcst<mem>`, `fcst_pre__` |
+| observations | `OBS_FAMILY` | `obs_get<fh>`, `obs_to_ioda<fh>`, `obs_ready<fh>__` |
+| external analyses | `EXT_ANA_FAMILY`, `EXT_ANA_LINK` | `ext_ana_link_120km<fh>`, `ext_ana_to_mpas_120km<fh>` |
+| verification | `VERIF_OBS_FC_F012_EXEC` | `verif_obs_fc_f012_exec<mem>`, `hofx_bg_f000_exec_mean` |
+
+`__` marks placeholder tasks.  Member and lead-time copies of a task are written once, as cylc
+task parameters: `<mem>` expands to `_m001`, `_m002`, ... and `<fh>` to the hours `_f000`,
+`_f006`, ... (e.g., `fcst_m012`, `obs_get_f024`); the member and hours are given to the task
+script in `$MEM`, `$MEM_03D`, `$FH` and `$FH_03D`.  Use the expanded names in `cylc` commands,
+e.g., `cylc trigger <workflow>//<cycle>/fcst_m012`.  The workflow components keep their CamelCase
+names (`ForecastFamily`, `Forecast12`); the suite file is rewritten when it is written
+(`initialize/suites/CylcNames.py`, `initialize/suites/CylcParams.py`).  To keep the CamelCase
+names and one section per member in `flow.cylc`:
 ```yaml
 workflow:
   cylc names: legacy       # style (default) or legacy

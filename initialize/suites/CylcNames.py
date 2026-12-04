@@ -12,18 +12,21 @@ import re
 '''
 CylcNames: rename the task and family names of a generated suite file after the Cylc style guide
 (https://cylc.github.io/cylc-doc/stable/html/workflow-design-guide/style-guide.html):
-UPPERCASE family names and lowercase task names, words separated by underscores, e.g.,
+UPPERCASE family names and lowercase task names, the most general word first, short words, and
+underscores between words, e.g.,
 
-  ForecastFamily         -> FORECAST_FAMILY       (family)
-  EnKFObserver           -> enkf_observer         (task)
-  HofXFC-12hrExec        -> HOFX_FC-12HR_EXEC     (family) / hofx_fc-12hr_exec (task)
-  ObsReady__-0hr         -> obs_ready__-0hr       (marker task)
-  PlaceHolder            -> PLACEHOLDER           (family)
+  ForecastFamily             -> FCST_FAMILY                  (family)
+  InitDA, DAExec             -> DA_INIT, DA_EXEC             (families)
+  PreDA__                    -> da_pre__                     (placeholder task)
+  Forecast12                 -> fcst_m012                    (member 12)
+  HofXFC-12hrExec_3          -> hofx_fc_f012_exec_m003       (12 hours, member 3)
+  LinkExternalAnalysis-60km-6hr -> ext_ana_link_60km_f006
+  VerifyObsBG-0hrExec_MEAN   -> verif_obs_bg_f000_exec_mean
 
 The workflow components keep their names; the suite file is renamed as a whole when it is
 written (workflow.cylc names: style).  A namespace is a family when it is inherited by another
 namespace of the same suite file.  Names are replaced only where cylc reads namespace names:
-[runtime] section headings, inherit, the graph, and the members of queues.
+[runtime] section headings, inherit, the graph, and the names and members of queues.
 '''
 
 # words that are kept together; longest first at each position
@@ -65,10 +68,129 @@ def snake(name:str):
       out += '_'.join(words_of(p)).lower()
   return out
 
+# general-first short stems, after the style guide: the most general component first, and
+# short forms (fcst for forecast); other stems are written in snake_case
+stems = {
+  'Forecast': 'fcst',
+  'ColdForecast': 'fcst_cold',
+  'ExtendedForecast': 'fcst_ext',
+  'ExtendedMeanFC': 'fcst_ext_mean',
+  'ForecastSACA': 'fcst_saca',
+  'FirstBackground': 'bg_first',
+  'LinkWarmStartBackgrounds': 'bg_link_warm_start',
+  'MeanBackground': 'bg_mean',
+  'MeanAnalysis': 'an_mean',
+  'Variational': 'var',
+  'Variationals': 'var',
+  'ConcatVariational': 'var_concat',
+  'EDA': 'eda',
+  'InitIC': 'ic',
+  'Observations': 'obs',
+  'GetObs': 'obs_get',
+  'ObsToIODA': 'obs_to_ioda',
+  'ObsReady': 'obs_ready',
+  'ConvertObs': 'obs_convert',
+  'ExternalAnalyses': 'ext_ana',
+  'ExternalAnalysis': 'ext_ana',
+  'GetExternalAnalyses': 'ext_ana_get',
+  'LinkExternalAnalyses': 'ext_ana_link',
+  'LinkExternalAnalysis': 'ext_ana_link',
+  'UngribExternalAnalyses': 'ext_ana_ungrib',
+  'UngribExternalAnalysis': 'ext_ana_ungrib',
+  'ConvertExternalAnalyses': 'ext_ana_convert',
+  'ExternalAnalysisToMPAS': 'ext_ana_to_mpas',
+  'ExternalAnalysisReady': 'ext_ana_ready',
+  'GetGFSAnalysisFromFTP': 'ext_ana_get_gfs_ftp',
+  'GetGFSAnalysisFromGDEX': 'ext_ana_get_gfs_gdex',
+  'GetGDASAnalysisFromFTP': 'ext_ana_get_gdas_ftp',
+  'GetERA5AnalysisFromGDEX': 'ext_ana_get_era5_gdex',
+  'ConcatHofXBG': 'hofx_bg_concat',
+  'ConcatHofXFC': 'hofx_fc_concat',
+  'VerifyObsBG': 'verif_obs_bg',
+  'VerifyObsDA': 'verif_obs_da',
+  'VerifyObsFC': 'verif_obs_fc',
+  'VerifyModelBG': 'verif_model_bg',
+  'VerifyModelFC': 'verif_model_fc',
+  'SingleBatch': 'batch_single',
+  'PlaceHolder': 'placeholder',
+}
+
+def parse(name:str):
+  '''
+  split a workflow name into prefix (Pre, Init), stem, mesh, lead (hours), phase (Exec, Post,
+  Finished, Family), marker (__) and member (number, MEAN, or 00 for deterministic), e.g.,
+    InitHofXFC-12hr_3 -> Init, HofXFC, None, 12, None, '', '3'
+    LinkExternalAnalysis-15-3km-6hr -> None, LinkExternalAnalysis, 15-3km, 6, None, '', None
+  '''
+  rest = name
+  member = None
+  m = re.search(r'_(\d+|MEAN)$', rest)
+  if m is None:
+    m = re.search(r'(?<=[A-Za-z])(00|[1-9]\d*)$', rest)
+  if m is not None and not rest.endswith('km') and not rest.endswith('hr'):
+    member = m.group(1)
+    rest = rest[:m.start()]
+  lead = None
+  m = re.search(r'-(\d+)hr$', rest)
+  if m is not None:
+    lead = int(m.group(1))
+    rest = rest[:m.start()]
+  marker = ''
+  if rest.endswith('__'):
+    marker = '__'
+    rest = rest[:-2]
+  phase = None
+  m = re.search(r'(?<=[A-Za-z0-9])(Exec|Post|Finished|Family)$', rest)
+  if m is not None:
+    phase = m.group(1)
+    rest = rest[:m.start()]
+  if lead is None:
+    m = re.search(r'-(\d+)hr$', rest)
+    if m is not None:
+      lead = int(m.group(1))
+      rest = rest[:m.start()]
+  mesh = None
+  m = re.search(r'-(\d+(?:-\d+)?km)$', rest)
+  if m is not None:
+    mesh = m.group(1)
+    rest = rest[:m.start()]
+  prefix = None
+  m = re.match(r'(Pre|Init)(?=[A-Z])', rest)
+  if m is not None and rest != 'InitIC':
+    prefix = m.group(1)
+    rest = rest[m.end():]
+  return prefix, rest, mesh, lead, phase, marker, member
+
+def short(name:str):
+  '''
+  general-first short lowercase name:
+    <stem>[_<mesh>][_f<lead>][_pre|_init][_exec|_post|_finished|_family][__][_m<member>|_mean|_det]
+  '''
+  if name in ['root', 'BATCH']:
+    return name.lower()
+  prefix, stem, mesh, lead, phase, marker, member = parse(name)
+  parts = [stems.get(stem, snake(stem))]
+  if mesh is not None:
+    parts.append(mesh)
+  if lead is not None:
+    parts.append('f%03d' % lead)
+  if prefix is not None:
+    parts.append(prefix.lower())
+  if phase is not None:
+    parts.append(phase.lower())
+  out = '_'.join(parts) + marker
+  if member == 'MEAN':
+    out += '_mean'
+  elif member == '00':
+    out += '_det'
+  elif member is not None:
+    out += '_m%03d' % int(member)
+  return out
+
 def styled(name:str, family:bool):
   if name == 'root':
     return name
-  s = snake(name)
+  s = short(name)
   return s.upper() if family else s
 
 class CylcNames():
@@ -91,11 +213,22 @@ class CylcNames():
     for n in set(self.namespaces) | families:
       self.map[n] = styled(n, n in families)
 
-    # two names must not become one
+    # a family named like a task, apart from case, gets a _FAMILY suffix, e.g., the family
+    # UngribExternalAnalyses of the task UngribExternalAnalysis
+    lower = {}
+    for n, s in self.map.items():
+      lower.setdefault(s.lower(), []).append(n)
+    for k, ns in lower.items():
+      if len(ns) > 1:
+        for n in ns:
+          if n in families and not self.map[n].endswith('_FAMILY'):
+            self.map[n] += '_FAMILY'
+
+    # two names must not become one, also apart from case
     seen = {}
     for n, s in sorted(self.map.items()):
-      assert s not in seen, ('CylcNames: '+n+' and '+seen[s]+' would both be named '+s)
-      seen[s] = n
+      assert s.lower() not in seen, ('CylcNames: '+n+' and '+seen[s.lower()]+' would both be named '+s)
+      seen[s.lower()] = n
 
   def _replace(self, text:str):
     '''
