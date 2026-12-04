@@ -41,6 +41,15 @@ class Workflow(Component):
     #       For cycling SACA and DA, 0hr is for SACA after DA and 6hr is for SACA before DA.
     'prevBgHR': [0, int, [0]],
 
+    ## cylc task parameters
+    # True: write the copies of a task for ensemble members and lead (or offset) hours once, as
+    #   cylc task parameters, e.g., [[Forecast<mem>]] with mem = 1..80 instead of [[Forecast1]] ...
+    #   [[Forecast80]].  The task names are unchanged (Forecast12, HofXFC-12hrExec_3); the member
+    #   and hours reach the scripts in $MEM, $MEM_03D, $FH, $FH_03D
+    #   (see initialize/suites/CylcParams.py)
+    # False: one section per task
+    'cylc task parameters': [True, bool],
+
     ## cylc lint
     # check the generated suite file (flow.cylc) against the Cylc style guide with `cylc lint`
     # (https://cylc.github.io/cylc-doc/stable/html/workflow-design-guide/style-guide.html)
