@@ -20,6 +20,7 @@ from initialize.config.TaskFamily import placeholdertask
 
 from initialize.framework.HPC import HPC
 from initialize.framework.Workflow import Workflow
+from initialize.suites.CylcNames import CylcNames
 
 class SuiteBase(Logger):
   def __init__(self, conf:Config):
@@ -242,6 +243,10 @@ conda activate """ + conda + """
 
 [runtime]
 '''+''.join(self._tasks)]
+
+    # task and family names after the Cylc style guide
+    if self.c['workflow']['cylc names'] == 'style':
+      suiterc = [CylcNames(''.join(suiterc)).restyle()]
 
     # write suite to text file
     with open(self.suiteFileName, 'w') as f:

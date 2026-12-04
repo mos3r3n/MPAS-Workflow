@@ -96,6 +96,17 @@ workflow:
   cylc lint ignore: []     # codes to skip, e.g., [S007, S008]
 ```
 
+The task and family names in `flow.cylc` follow the Cylc style guide: `UPPERCASE` families and
+`lowercase` tasks, words separated by underscores (e.g., `FORECAST_FAMILY`, `INIT_DA`,
+`enkf_observer`, `hofx_bg-0hr_exec`).  Use these names in `cylc` commands, e.g.,
+`cylc trigger <workflow>//<cycle>/DA_EXEC`.  The workflow components keep their CamelCase names
+(`ForecastFamily`, `EnKFObserver`); the suite file is renamed when it is written
+(`initialize/suites/CylcNames.py`).  To keep the CamelCase names in `flow.cylc`:
+```yaml
+workflow:
+  cylc names: legacy       # style (default) or legacy
+```
+
 Build
 ------
 At this time the workflow does not build MPAS-Model or JEDI-MPAS.  Users must acquire source
