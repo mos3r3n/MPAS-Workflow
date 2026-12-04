@@ -86,6 +86,16 @@ When setting up symlinks, ensure the run/cylc-run/MPAS-Workflow directory is emp
 `{{scenarioConfig}}` is a yaml-based configuration file, examples of which are given in
 `scenarios/*.yaml` and `test/testinput/*.yaml`
 
+Before the workflow is submitted, `Run.py` checks the generated `flow.cylc` with
+[`cylc lint`](https://cylc.github.io/cylc-doc/stable/html/workflow-design-guide/style-guide.html)
+when the `cylc` command is available.  The `workflow` section controls the check:
+```yaml
+workflow:
+  cylc lint: summary       # 'off', summary (log issue counts per code), strict (stop on any issue)
+  cylc lint ruleset: all   # style, 728, all
+  cylc lint ignore: []     # codes to skip, e.g., [S007, S008]
+```
+
 Build
 ------
 At this time the workflow does not build MPAS-Model or JEDI-MPAS.  Users must acquire source

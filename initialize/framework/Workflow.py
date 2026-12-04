@@ -40,6 +40,23 @@ class Workflow(Component):
     # note: 0hr is for the current analysis time, 6hr is for the previous 6hr forecast.
     #       For cycling SACA and DA, 0hr is for SACA after DA and 6hr is for SACA before DA.
     'prevBgHR': [0, int, [0]],
+
+    ## cylc lint
+    # check the generated suite file (flow.cylc) against the Cylc style guide with `cylc lint`
+    # (https://cylc.github.io/cylc-doc/stable/html/workflow-design-guide/style-guide.html)
+    # before the workflow is submitted
+    # OPTIONS:
+    # + off: no check (in yaml, write 'off' in quotes or False)
+    # + summary: log the number of issues per lint code and continue
+    # + strict: log every issue, and stop before submitting the workflow if there is any
+    # The check is skipped when the cylc command is not available.
+    'cylc lint': ['summary', str, ['off', 'summary', 'strict']],
+
+    # cylc lint rule set: style (style guide), 728 (Cylc 7 to 8 upgrade), or all
+    'cylc lint ruleset': ['all', str, ['style', '728', 'all']],
+
+    # cylc lint codes to ignore, e.g., [S007, S008]
+    'cylc lint ignore': [[], list],
   }
   optionalVariables = {
     # restart cycle point is used to restart an existing suite from a previously-generated

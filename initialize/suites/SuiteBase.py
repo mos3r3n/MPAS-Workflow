@@ -8,7 +8,11 @@
 '''
 
 import os
+import re
+import shutil
 import subprocess
+import sys
+import tempfile
 
 from initialize.config.Logger import Logger
 from initialize.config.Config import Config
@@ -124,6 +128,7 @@ conda activate """ + conda + """
       self._tasks += self.c[k]._tasks
 
     self.__export()
+    self.__lint()
 
     suiteSpec = [
       'bin',
@@ -141,6 +146,65 @@ conda activate """ + conda + """
     cmd = ['./submit.csh']
     self.__msg(' '.join(cmd), level=self.MSG_DEBUG)
     sub = subprocess.run(cmd)
+
+  def __lint(self):
+    '''
+    check the suite file with `cylc lint` (workflow.cylc lint: off, summary, or strict)
+    '''
+    mode = self.c['workflow']['cylc lint']
+    # a bare off in yaml is read as False
+    if mode in [False, 'False', 'false', 'off']:
+      return
+    mode = str(mode)
+
+    if shutil.which('cylc') is None:
+      self.__msg('cylc lint: cylc command not found; suite file not checked', level=self.MSG_QUIET)
+      return
+
+    # lint a copy of the suite file alone, so that no other file of the repository is checked
+    with tempfile.TemporaryDirectory() as lintDir:
+      shutil.copy(self.suiteFileName, lintDir)
+      cmd = ['cylc', 'lint', '--exit-zero', '--color=never',
+             '--ruleset', self.c['workflow']['cylc lint ruleset']]
+      for code in self.c['workflow']['cylc lint ignore']:
+        cmd += ['--ignore', str(code)]
+      cmd += [lintDir]
+      self.__msg(' '.join(cmd), level=self.MSG_DEBUG)
+      sub = subprocess.run(cmd, capture_output=True, text=True)
+
+    if sub.returncode != 0:
+      self.__msg('cylc lint failed: '+(sub.stderr.strip() or sub.stdout.strip()), level=self.MSG_QUIET)
+      if mode == 'strict':
+        sys.exit(1)
+      return
+
+    # issue lines look like: [S004] flow.cylc:12: Second level sections should be indented ...
+    issues = [l for l in sub.stdout.splitlines() if re.match(r'^\[[A-Z]+[0-9]+\] ', l)]
+    ignored = self.c['workflow']['cylc lint ignore']
+    if len(issues) == 0:
+      self.__msg('cylc lint: no issues in '+self.suiteFileName
+                 +(' (ignoring '+', '.join(str(c) for c in ignored)+')' if len(ignored) > 0 else ''),
+                 level=self.MSG_QUIET)
+      return
+
+    counts = {}
+    for l in issues:
+      code = l.split(']')[0][1:]
+      text = l.split(': ', 1)[-1]
+      if code not in counts:
+        counts[code] = [0, text]
+      counts[code][0] += 1
+    self.__msg('cylc lint: '+str(len(issues))+' issues in '+self.suiteFileName
+               +' (workflow.cylc lint: '+mode+')', level=self.MSG_QUIET)
+    for code in sorted(counts):
+      self.__msg('  '+code+': '+str(counts[code][0])+' x '+counts[code][1], level=self.MSG_QUIET)
+
+    if mode == 'strict':
+      for l in issues:
+        self.__msg('  '+l, level=self.MSG_QUIET)
+      self.__msg('cylc lint: workflow not submitted; fix the issues or set workflow.cylc lint'
+                 ' to summary or off, or list codes in workflow.cylc lint ignore', level=self.MSG_QUIET)
+      sys.exit(1)
 
   def __export(self):
     '''
