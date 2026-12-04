@@ -96,6 +96,18 @@ workflow:
   cylc lint ignore: []     # codes to skip, e.g., [S007, S008]
 ```
 
+The copies of a task for ensemble members and lead (or offset) hours are written once in
+`flow.cylc`, as cylc task parameters, e.g., `[[Forecast<mem>]]` with `mem = 1..80` instead of
+`[[Forecast1]]` ... `[[Forecast80]]`.  Task names do not change (`Forecast12`, `HofXFC-12hrExec_3`,
+`GetObs-12hr`), so `cylc` commands use them as before.  The member and hours reach the task
+scripts in `$MEM`, `$MEM_03D`, `$FH` and `$FH_03D`.  A group of copies becomes a loop only when
+the loop gives back every copy exactly (`initialize/suites/CylcParams.py`).  For one section per
+task:
+```yaml
+workflow:
+  cylc task parameters: False
+```
+
 Build
 ------
 At this time the workflow does not build MPAS-Model or JEDI-MPAS.  Users must acquire source

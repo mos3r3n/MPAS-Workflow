@@ -20,6 +20,7 @@ from initialize.config.TaskFamily import placeholdertask
 
 from initialize.framework.HPC import HPC
 from initialize.framework.Workflow import Workflow
+from initialize.suites.CylcParams import CylcParams
 
 class SuiteBase(Logger):
   def __init__(self, conf:Config):
@@ -242,6 +243,14 @@ conda activate """ + conda + """
 
 [runtime]
 '''+''.join(self._tasks)]
+
+    # the member and lead-time copies of tasks as cylc task parameters;
+    # MPAS_WORKFLOW_CYLC_TASK_PARAMETERS (True or False) overrides workflow.cylc task parameters
+    useParameters = os.getenv('MPAS_WORKFLOW_CYLC_TASK_PARAMETERS')
+    if useParameters is None:
+      useParameters = self.c['workflow']['cylc task parameters']
+    if str(useParameters) in ['True', 'true', '1']:
+      suiterc = [CylcParams(''.join(suiterc)).restyle()]
 
     # write suite to text file
     with open(self.suiteFileName, 'w') as f:
